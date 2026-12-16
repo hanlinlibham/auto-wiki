@@ -1,484 +1,201 @@
-# auto-wiki
+# Auto-Wiki
 
-> ### Quick Install
->
-> ```bash
-> git clone https://github.com/hanlinlibham/auto-wiki.git
-> cp -r auto-wiki/skill/auto-wiki-cn ~/.claude/skills/auto-wiki
-> pip install pyyaml pydantic
-> ```
->
-> Then, in any empty directory:
->
-> ```bash
-> mkdir my-knowledge && cd my-knowledge && claude
-> ```
-> ```
-> /auto-wiki init
-> ```
->
-> **Other agents** — point them at `SKILL.md` and its `references/` directory.
->
-> ℹ️ `auto-wiki-cn` is the only maintained edition (**v0.4.4+survey.2.scaling.2**, eight modes). The protocol
-> prose is Chinese; the Python tools under `references/` are language-neutral. The English
-> edition was **archived at v0.3.0** on 2026-08-12 — it still runs, but has no `init` or
-> `source` mode and no precheck gate. See
-> [`archive/auto-wiki-en-v0.3.0/`](archive/auto-wiki-en-v0.3.0/). An English port of 0.4.x
-> is welcome as a contribution.
+**让 AI 助手记住研究结论，也记住你当时为什么这么判断。**
 
-> 🏠 **Want the autonomous household *around* this compiler?** [**Burrow**](https://github.com/abuttoncc/Burrow) bundles auto-wiki as its compilation engine and adds the governance layer: a single write gate, an earned-autonomy ledger (agents earn auto-promotion through clean approval streaks), a review queue, and a nightly research flywheel.
+Auto-Wiki 是给 Codex、Claude Code 等助手用的技能。读到新材料时，助手先查已有的笔记，再把新证据、修订和分歧写回本地的 Markdown 页面和 SQLite 数据库。下次换个对话，可以从上次的判断接着研究，需要核对时再回到原文。
+
+*An agent skill for keeping a research wiki up to date without losing what was known at the time.*
+
+[安装](#安装) · [动手复盘一次降息](skill/auto-wiki-cn/examples/payrolls/README.md) · [与 TaskKit 配合](#与-taskkit-配合) · [English](#english) · [更新记录](CHANGELOG.md) · [MIT](LICENSE)
+
+<details open>
+<summary><strong>中文使用指南</strong></summary>
+
+## 7 月和 8 月的就业数据都上修了，回升幅度怎么反而小了？
+
+假设你在 2024 年 9 月 18 日的美联储议息简报里写道：“8 月美国新增非农就业比 7 月多了 5.3 万人。”两周后，美国劳工统计局（BLS）修订了数据。这句话还成立吗？
+
+| 美国非农就业月增量（季调后） | 7 月 | 8 月 | 8 月比 7 月多增 |
+| --- | ---: | ---: | ---: |
+| [9 月 6 日公布](https://www.bls.gov/news.release/archives/empsit_09062024.htm) | 8.9 万人 | 14.2 万人 | **5.3 万人** |
+| [10 月 4 日公布](https://www.bls.gov/news.release/archives/empsit_10042024.htm) | 14.4 万人 | 15.9 万人 | **1.5 万人** |
+
+**8 月新增就业仍然高于 7 月，但差距比原先估计的小了 3.8 万人。** 这是因为 7 月上修了 5.5 万人，而 8 月只上修了 1.7 万人。
+
+把历次就业报告和议息声明整理进同一个 wiki，助手就能把两个容易混淆的问题分开回答：
+
+- **回到 9 月 18 日，简报写错了吗？** 没有。7 月[初报的 11.4 万人](https://www.bls.gov/news.release/archives/empsit_08022024.htm)当时已经下修为 8.9 万人，10 月的修订还没公布。用当时的数字算，差额确实是 5.3 万人。
+- **能说这就是美联储降息 50 个基点的原因吗？** 不能。[当天的声明](https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm)谈到了通胀进展和风险平衡，没有把降息幅度归因于某一个月的就业数据。事后修订更不能充当当时的理由。
+
+[9 月简报](skill/auto-wiki-cn/examples/payrolls/brief-v1.md) · [更新后的 wiki 分析页](skill/auto-wiki-cn/examples/payrolls/analysis.md) · [10 月复盘](skill/auto-wiki-cn/examples/payrolls/brief-v2.md) · [用四份公开材料试一次](skill/auto-wiki-cn/examples/payrolls/README.md)
+
+## 与 TaskKit 配合
+
+我做长期研究时，会把**这次要交的稿子**和**以后还要查的依据**分开放。简报发出后遇到数据修订，原稿要保留，研究笔记却要更新。到年底写回顾时，我还想知道：哪几个判断经得起后来的检验，哪些只在当时成立？
+
+| 要回答的问题 | 从哪里找 |
+| --- | --- |
+| 上次交了哪一版？下一步要核对什么？ | [TaskKit](https://github.com/abuttoncc/agent-taskkit) 的任务要求、交接记录和已交付文件 |
+| 这句话最早出自哪里？新材料推翻了什么？ | Auto-Wiki 的来源页、分析页和历次观测 |
+| 换一个任务写年度回顾，还要重读所有简报吗？ | 先查同一个领域的 wiki，再按需要回到当时交付的版本和原文 |
+
+同一个工作区可以这样放：
+
+```text
+Inbox/raw/                         原始材料或带出处的笔记
+wiki/macro/                        多个任务共用的宏观研究库
+├── 来源/                          每份公告各有一页，保留发布日期和原文链接
+├── 指标/                          美国非农就业人数
+├── 事件/                          2024 年 9 月美联储降息
+├── 分析/                          7 月到 8 月，就业回升了多少？
+└── data.db                        每个统计月份在各次报告里的数值
+projects/fed-review/               TaskKit 的议息简报任务
+├── request.md                     这次简报要回答什么
+├── sources.md                     这次实际引用的外部来源
+├── handoffs/                      上次进度、交付记录和待查问题
+└── deliverables/                  brief-v1.md、brief-v2.md
+```
+
+新开一个对话，可以这样接着做：
+
+```text
+用 TaskKit 继续 fed-review，先读上次交接，再用 auto-wiki 查 macro。
+请告诉我第一版的 5.3 万是怎么算的，然后再读 10 月 4 日的新报告。
+更新原来的分析页，保留当时能查到的数据。简报另存第二版，核对第一版没有变化。
+```
+
+两个工具都能单独使用。这里是助手按你的要求读写同一工作区，没有后台同步。任务按交付目标划分，wiki 按领域组织，不必每写一份报告就新建一个库。
+
+## 安装
+
+需要能读写本地文件、运行 Python 的助手。建议用 **Python 3.10 或更新版本**，以便使用全部工具。只用已有文件时无需搜索服务，模型是否联网取决于你的客户端。Obsidian 和 TaskKit 都是可选的。
+
+**让助手安装**，可以直接发这段话：
+
+```text
+请从 https://github.com/hanlinlibham/auto-wiki 安装 auto-wiki。
+先检查当前客户端有没有同名技能，保留已有的修改和资料。
+使用维护中的 skill/auto-wiki-cn 目录，按 requirements.txt 安装依赖。
+在临时目录用 bookshelf 示例做一次校验，告诉我安装位置和校验结果。
+```
+
+**自己安装**，在 macOS 或 Linux 终端执行：
+
+```sh
+git clone https://github.com/hanlinlibham/auto-wiki.git
+cd auto-wiki
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
+
+首次安装，把整个 [`auto-wiki-cn`](skill/auto-wiki-cn/) 目录复制为 `auto-wiki`。按客户端选择目录：[Codex](https://developers.openai.com/codex/skills/) 用 `$HOME/.agents/skills`，[Claude Code](https://code.claude.com/docs/en/skills) 用 `$HOME/.claude/skills`。如果已有 `auto-wiki` 或 `auto-wiki-cn`，先核对 [SKILL.md](skill/auto-wiki-cn/SKILL.md) 里的名称和版本，避免重复安装或覆盖本地修改。
+
+```sh
+skills="$HOME/.agents/skills"  # Claude Code 改为 "$HOME/.claude/skills"
+mkdir -p "$skills"
+mkdir "$skills/auto-wiki" && cp -R skill/auto-wiki-cn/. "$skills/auto-wiki/"
+```
+
+**在自己的资料目录里启动助手**，不要把个人材料放进源码仓库。保持上面的虚拟环境激活；桌面客户端若找不到依赖，请指定仓库里的 `.venv/bin/python3` 运行脚本。其他助手也可以直接读取 `SKILL.md` 和相邻的 `references/` 目录。
+
+## 第一次使用
+
+**已经有笔记**，先让助手看看目录结构：
+
+```text
+请用 auto-wiki survey 查看当前目录，只看目录和文件名，不读正文，不改文件。
+我想按主题回顾这一年的研究，请先建议哪些材料应该放在一起，哪些容易混淆。
+```
+
+**从空目录开始**，给出一份材料和你会反复追问的问题。也可以直接试上面的[议息简报练习](skill/auto-wiki-cn/examples/payrolls/README.md)。
+
+```text
+用 auto-wiki init 建一个阅读库。我想比较不同作者对同一问题的看法。
+以后我会问：谁最先提出这个观点？哪些文章只是转述？什么证据会让我改变看法？
+请先给建库方案，确认后只整理我指定的第一份笔记。
+```
+
+建好后，新开对话，试着追问：“上次那条判断的原文在哪里？有没有相反证据？”能沿着回答找到具体页面和原始材料，才算用上了这个库。没有依据的问题应当明确留下来。
 
 <details>
-<summary><b>🇨🇳 点击切换中文版</b></summary>
+<summary><strong>不调用模型，先看一个已经整理好的阅读库</strong></summary>
 
----
+在仓库根目录、已激活的虚拟环境中运行。下面只在临时副本中建表和生成报告：
 
-> ### 快速安装
->
-> ```bash
-> git clone https://github.com/hanlinlibham/auto-wiki.git
-> cp -r auto-wiki/skill/auto-wiki-cn ~/.claude/skills/auto-wiki
-> pip install pyyaml pydantic
-> ```
->
-> 然后随便找个空目录：
->
-> ```bash
-> mkdir my-knowledge && cd my-knowledge && claude
-> ```
-> ```
-> /auto-wiki init
-> ```
->
-> **其他 Agent** — 让它读 `skill/auto-wiki-cn/SKILL.md` 及其 `references/` 目录即可。
->
-> ℹ️ 中文版是唯一在维护的版本（**v0.4.4+survey.2.scaling.2**，八模式）。英文版已于 2026-08-12
-> **归档在 v0.3.0**，移到 [`archive/auto-wiki-en-v0.3.0/`](archive/auto-wiki-en-v0.3.0/)
-> ——仍能跑，但没有 init 和 source 模式，也没有写入前预检。
-
-> 🏠 **想要围绕这个编译器的自治知识工作区？** [**Burrow（陋居）**](https://github.com/abuttoncc/Burrow) 内置 auto-wiki 作为编译引擎，并补上治理层：唯一写入闸门、影子闸账本（agent 靠零驳回连胜挣得自动晋升权）、审核队列、夜间研究飞轮。
-
-教你的 AI Agent 构建和维护持久化知识 wiki——让它不再做完就忘。
-
-![RAG vs 编译](docs/figure/01rag.png)
-
-### 问题
-
-AI Agent 做研究、写报告、拉数据——然后全忘了。下周问同样领域的问题，又从零开始。RAG 能检索，但不能积累——每次都从原始文档重新推导答案。
-
-### 方案
-
-auto-wiki 是一个给 AI Agent（Claude Code、Codex 等）用的 Skill。装上之后，Agent 会自己维护一个 wiki：读到新材料就和已有页面比对，该更新的更新，说法矛盾的标出来，数据变了的记下演化过程。
-
-八个模式：
-
-| 模式 | 触发 | Agent 做什么 |
-|------|------|-------------|
-| **survey** | `/auto-wiki survey`、"我已经有笔记了"、"冷启动" | 只读结构扫你已有的笔记目录 → 反推建库提案 → 问出禁混规则 → 出提案与种子草案，**不建库、不写你任何文件** |
-| **init** | `/auto-wiki init`、"从零建库" | 访谈你的真实工作流 → 展示提案 → 建领域与本体契约 → 首次 ingest → 用真实问题验收 |
-| **source** | `/auto-wiki source`、"按这份清单取材" | 拆索引为原子查询 → 多通道 fan-out 搜原料 → 带溯源整合 → 落 `Inbox/raw/`，**不碰 wiki** |
-| **recall** | `/auto-wiki recall {领域}` | 加载 wiki 上下文，后续所有问题先查 wiki 再回答 |
-| **ingest** | 提供源材料 | 读源文件 → 比较新旧 → 更新/创建页面 → 数据写入 SQLite |
-| **query** | 直接提问 | 单次查询：搜索 wiki → 综合回答并引用来源 → 识别缺口 |
-| **lint** | `/auto-wiki lint`、"检查一下" | 扫描全部页面 → 修复断链 → 检测矛盾 → 报告健康度 |
-| **deep-dive** | `/auto-wiki deep-dive`、"上强度" | 自动扫描知识缺口 → 用户确认 → 搜索补全 → 编译进 wiki |
-
-Agent 也能从自然语言自动路由——"之前研究过 XX"触发 recall，丢给它一篇文件触发 ingest，说"上强度"触发 deep-dive。
-
-> **source 和 deep-dive 都向外搜，方向相反**：deep-dive 由 lint 找出 wiki **内部**缺口，搜回来直接 ingest；source 由**你给的索引**驱动，向外取材，停在 `Inbox/raw/` 闸前等你过目。source 的产出正是 ingest 的输入。
-
-### 快速开始
-
-**已经有一堆笔记的话，先说 `/auto-wiki survey` 并指给它看**——它只读目录名和文件名（不打开文件），
-反推出一份建库提案再问你。有存量的人这样起步，比冷着回答下面三轮准得多。
-
-从零开始的话，在一个空目录里说 `/auto-wiki init`，Agent 会问你三轮：
-
-1. 你拿到一份新材料通常怎么处理、最后要产出什么？以后会反复问这个库的三个问题是什么？
-2. 第一份材料是什么？哪些内容需要持续更新？
-3. 用不用 Obsidian？材料能不能联网、能不能出本机？
-
-它不会先教你一套本体术语，而是从你的真实工作流反推第一个领域、节点类型和关系。确认提案后自动建库、编译第一份材料、跑结构校验，最后拿你自己提的问题验收。
-
-完成标志不是"目录建出来了"，而是三条：
-
-- `wiki/<领域>/` 里有可追溯的知识；
-- `wiki/<领域>/_report.html` 能看到图谱；
-- 你那个回归问题，它能引用具体页面和来源回答出来。
-
-没有材料也能先建空库，回归问题会登记为待验收。
-
-**之后的日常：**
-
-```
-你：   （把一份研报丢给它）"整理进宏观"
-Agent: [读源文件 → 搜 wiki 已有页面 → 比较新旧 → 更新 3 页、新建 1 页、标记 1 处矛盾]
-
-你：   /auto-wiki recall macro
-Agent: 已进入 recall 模式。当前 wiki：22 页 / 8 数据点 / 2 处 contested。
-
-你：   "降准空间还有多少？"
-Agent: 根据 [[存款准备金率]]、[[流动性缺口]] 和 [[2026-Q2-货币政策执行报告]]...
-       ⚠️ 注意：中性利率测算存在矛盾（1.8% vs 2.4%）
-       缺口：尚无 2026 年后财政存款季节性数据，建议补充。
+```sh
+skill="$PWD/skill/auto-wiki-cn"
+demo=$(mktemp -d)
+cp -R "$skill/examples/bookshelf" "$demo/bookshelf"
+cd "$demo/bookshelf"
+python3 "$skill/references/store.py" init wiki/books
+python3 "$skill/references/precheck.py" page wiki/books --strict
+python3 "$skill/references/schema.py" --report wiki/books
+printf '%s\n' "$PWD/wiki/books/_report.html"
 ```
 
-### 先体验示例
-
-不想拿自己的材料试水，可以先跑内置的阅读库示例——一个已完成首次 ingest 的最小闭环：
-
-```bash
-cp -R ~/.claude/skills/auto-wiki/examples/bookshelf /tmp/my-bookshelf && cd /tmp/my-bookshelf
-python ~/.claude/skills/auto-wiki/references/store.py init wiki/books
-python ~/.claude/skills/auto-wiki/references/schema.py --report wiki/books
-```
-
-浏览器打开 `/tmp/my-bookshelf/wiki/books/_report.html`。示例只用于体验，别把示例知识混进自己的正式库。
-
-### 可视化报告
-
-![Report 截图](docs/figure/report-screenshot.png)
-
-*`schema.py --report` 生成的交互式报告：关系图 + 数据表 + 页面列表 + contested 标注*
-
-查看器全部可选。产物是纯 markdown + SQLite，`_report.html` 是零依赖兜底；Obsidian、IDE、文件管理器都只是适配器，引擎不要求任何一个存在。用 Obsidian 的话，**把整个库目录 Open folder as vault**，不要只打开某个领域子目录。
-
-### Ingest 怎么工作
-
-![Ingest 流程](docs/figure/02ingest.png)
-
-Agent 拿到新材料后，会逐页和 wiki 里已有的内容比对，然后做出判断：
-
-| 结果 | 触发条件 | 动作 |
-|------|---------|------|
-| **强化** | 新信息与已有结论一致 | 追加来源引用，提升 confidence |
-| **更新** | 新信息有更新的日期或更权威的来源 | 改写页面，旧值进 `facts` 拉链，保留退役历史 |
-| **冲突** | 来源意见不一致，无法判断谁对 | 并列保留，标记 `contested` |
-
-写入前还有一道**五试预检**（`precheck.py`）：schema 硬闸 + 四类高频病根（双 yaml 块、枚举夹注、relations 键名、必填缺失）必须修完才落库；同类型撞车检测会提示你该不该合并，但不阻断。
-
-### 存储结构
-
-```
-wiki/{领域}/
-├── data.db              ← 结构化数据（SQLite：数据点、facts 拉链、事件、关系）
-├── meta.yaml            ← 领域元信息
-├── _ontology.md         ← 本体契约：节点类型、受控关系词表、六档时间模型、退役协议
-├── {领域中文名}.md       ← Hub 页（目录 + 图谱中心）
-├── log.md               ← 操作日志（只追加）
-├── 机构/ 工具/ 指标/     ← 实体页
-├── 机制/                ← 概念-机制页
-├── 事件/                ← 事件页
-├── 分析/                ← 分析页（研究课题落这里，不再各自开库）
-└── 来源/                ← 来源摘要页
-```
-
-**两层，职责清晰：**
-
-- **Markdown 页面**——叙述性分析、wikilink、人可读。中文 slug = 文件名 = wikilink = data.db 主键。
-- **SQLite**——数值、时间序列、关系、历史。数值绝不做节点，一律进 data.db；分类标签是边不是页。
-
-wiki 按**领域**组织，不按研究课题。"美联储加息周期"这类课题降级为 `{领域}/分析/` 下一页，实体和概念跨课题共享。
-
-### 垂直领域适配
-
-![架构](docs/figure/03core.png)
-
-Skill 核心是领域无关的编译引擎。垂直领域的专业性通过可插拔的种子和校验器注入：
-
-- **无种子**：wiki 自由生长，适合探索性研究
-- **有种子**（`seeds/`）：Agent 从行业标准术语起步，遵守禁混规则，概念命名规范
-- **有校验器**（`validators/`）：lint 检查逻辑完整性——不是纠错别字，是纠"PensionFund 缺少 Trustee 关系"
-
-当前自带 `reading-notes`（读书/课程/论文/播客通用冷启动）和 `fibo-pensions`（企业年金，基于 FIBO 标准）两个种子。种子是社区可贡献的插件——为你的垂直领域写一个 markdown 文件，声明核心术语和禁混规则即可。
-
-### 对外交换
-
-```bash
-python references/export_okf.py wiki/{领域}
-```
-
-把一个领域投影成 [OKF v0.1](https://github.com/GoogleCloudPlatform/knowledge-catalog) bundle（厂商中立的最小知识交换格式），给非 Obsidian 工具或想用 git 交换知识时用。**这是单向投影**——OKF 装不下双时态层和类型边，导出会压平这两样，所以绝不反向拿 OKF 当主存。
-
-### 语言版本
-
-| 版本 | 目录 | 状态 |
-|------|------|------|
-| 中文 | `skill/auto-wiki-cn/` | **v0.4.4+survey.2.scaling.2** — 在维护。八模式（survey 存量勘察、init 访谈建库、source 取材）、五试预检、L1/L2 分层索引、实例配置解耦、可运行示例 |
-| English | [`archive/auto-wiki-en-v0.3.0/`](archive/auto-wiki-en-v0.3.0/) | **v0.3.0 · 已归档（2026-08-12）** — 五模式，仍能跑但不再更新 |
-
-复制一个目录就能独立工作。英文版归档的原因和缺失清单见
-[`archive/README.md`](archive/README.md)——退役不删除，文件原样保留。
-
-`references/` 下的 Python 工具与语言无关。读英文但想要最新能力的话，直接取中文版：
-代码是同一套，只有协议散文是中文。英文版 0.4.x 的移植欢迎以贡献形式提交。
-
-### 设计依据与参考文献
-
-本项目的每条纪律都可追溯到一份公开文献——规矩是从这些脉络里编译出来的，不是发明出来的。
-下表：思想来源 → 它在本项目中的落地条款 → 原始文献（IEEE 著录，标题保留原语言）。
-
-| 来源 | 落地条款 | 文献 |
-|---|---|---|
-| 蒯因：存在＝约束变项的值 | 建页先答"谁会查询它"，答不出就不建页 | W. V. O. Quine, "On What There Is," *Rev. Metaphys.*, vol. 2, no. 5, pp. 21–38, 1948. |
-| 克里普克：刚性指称 | 明年同名仍指同一对象才算实体；描述不是名字 | S. A. Kripke, *Naming and Necessity*. Cambridge, MA, USA: Harvard Univ. Press, 1980.（1970 讲演） |
-| 塞尔：制度事实 | 制度实体的身份变更必须由事件盖章 | J. R. Searle, *The Construction of Social Reality*. New York, NY, USA: Free Press, 1995. |
-| Guarino & Welty：元性质（OntoClean） | 机构与角色不许混——角色反刚性，不得收容刚性类型 | N. Guarino and C. Welty, "Evaluating ontological decisions with OntoClean," *Commun. ACM*, vol. 45, no. 2, pp. 61–65, Feb. 2002. |
-| 西德尔：四维持存（工程同源：双时态数据库） | 退役不删除：旧结论是时间轴上的一段，封存不销毁 | T. Sider, *Four-Dimensionalism: An Ontology of Persistence and Time*. Oxford, U.K.: Oxford Univ. Press, 2001. |
-| 波普尔：可证伪 + 世界3 | 断言写明"什么能推翻它"；分析页是派生视图，删了不伤事实层 | K. R. Popper, *Logik der Forschung*. Wien, Österreich: Julius Springer, 1934.〔德文原版〕<br>K. R. Popper, *Objective Knowledge: An Evolutionary Approach*. Oxford, U.K.: Clarendon Press, 1972. |
-| Rissanen：最短描述长度（MDL） | 新页必须引入新的独立方向，否则并回旧页 | J. Rissanen, "Modeling by shortest data description," *Automatica*, vol. 14, no. 5, pp. 465–471, Sep. 1978. |
-
-**编译论题**（由本项目提出，2026；工程同源：知识编译）：同一个问题会被问很多次；与其每次
-从头推一遍，不如在写入时一次把它结构化——问到第 N 次之后，那次结构化的成本就摊平了。
-这是本项目自己的命题，**无外部文献出处，不冒充经典**；计算机领域同源的既有工作见
-A. Darwiche and P. Marquis, "A knowledge compilation map," *J. Artif. Intell. Res.*, vol. 17,
-pp. 229–264, 2002（该工作编译的是逻辑知识库，本项目编译的是研究工作流）。
-
-### 致谢
-
-- **[LLM Wiki](https://github.com/swyxio/ai-notes/blob/main/Resources/llmwiki.md)** — 想法由 [Tobi Lutke](https://x.com/tobi/status/1935967165527437666) 提出，[swyx](https://github.com/swyxio) 整理为实现文档
-- **[autoresearch](https://github.com/karpathy/autoresearch)** by Andrej Karpathy
-- **[FIBO](https://spec.edmcouncil.org/fibo/)** by EDM Council · **[fibo-mcp](https://github.com/NeurofusionAI/fibo-mcp)** by NeurofusionAI
-- **[Nuwa Skill](https://github.com/alchaincyf/nuwa-skill)** by 花叔 · **[Obsidian](https://obsidian.md/)**
-
-MIT. 见 [LICENSE](LICENSE)。
-
----
+用浏览器打开最后输出的文件，或直接读[示例笔记](skill/auto-wiki-cn/examples/bookshelf/wiki/books/书架.md)。生成报告不需要模型，浏览器显示关系图时需要从 CDN 加载脚本。用 Obsidian 时打开整个 `bookshelf` 目录。
 
 </details>
 
-Teach your AI agent to build and maintain a persistent knowledge wiki — so it stops forgetting what it learned yesterday.
+## 什么样的新证据会改变判断？
 
-![RAG vs Compilation](docs/figure/01ragen.jpg)
+- **多了一篇报道**：如果三篇报道都引自同一份公告，保留转述关系，核对数字时只算一份原始依据。报道中的独立采访可以另记。
+- **同一个数字变了**：先核对单位、统计范围和时间。明确的修订按发布版本保留，不能把材料发布日期、事件发生日和入库日当成同一天。
+- **两份研究结论相反**：先看研究对象和样本期是否相同。确实无法判断时，并列两种说法，标记 `contested`，写清还缺什么证据。
+- **年底回顾一件事**：计划、正式发布、有人实际使用，分别需要什么证明？如果只有发布公告，就写到“已发布”，不要替它补上使用效果。
 
-## The Problem
+这就是 Auto-Wiki 所说的“编译”：检索帮你找到原文，编译则把读过之后的比较和判断写回去。只需要读一次的材料，直接让助手总结就好。
 
-AI agents do research, write reports, pull data — then forget everything. Ask the same domain question next week, and the agent starts from scratch. RAG helps with retrieval, but it doesn't *accumulate* — it re-derives answers from raw documents every time.
+## 八种用法
 
-## The Solution
+可以直接说要做什么，也可以点名模式。下表是给助手的指令，不是终端命令。
 
-auto-wiki is a **knowledge compiler** skill for AI agents (Claude Code, Codex, etc.). Instead of retrieving from raw documents at query time, the agent incrementally builds and maintains a structured wiki — comparing new information against existing pages, updating what changed, flagging contradictions, and preserving the evolution of knowledge.
+| 你想做什么 | 模式 | 做完后有什么 |
+| --- | --- | --- |
+| 先看看旧笔记怎样整理 | [`survey`](skill/auto-wiki-cn/references/survey-protocol.md) | 默认只读目录结构和文件元数据，给出建议，不改文件 |
+| 建第一个库或增加领域 | [`init`](skill/auto-wiki-cn/references/init-protocol.md) | 确认方案后建库，有材料时用真实问题检验首轮整理结果 |
+| 按清单找公开资料 | [`source`](skill/auto-wiki-cn/references/source-protocol.md) | 带出处的笔记放入 `Inbox/raw/`，不直接写入 wiki |
+| 把新材料和旧判断对读 | [`ingest`](skill/auto-wiki-cn/references/ingest-protocol.md) | 更新已有页、补充来源、记录数值和分歧 |
+| 只问一次 | [`query`](skill/auto-wiki-cn/references/query-protocol.md) | 回答附相关页面，说明缺少的依据 |
+| 接下来都先查这个领域 | [`recall`](skill/auto-wiki-cn/SKILL.md) | 本次对话持续优先查库；新对话可重新指定 |
+| 检查资料库 | [`lint`](skill/auto-wiki-cn/references/lint-protocol.md) | 默认查结构、断链和过时页面；按需再查矛盾、重复与缺口 |
+| 补研究缺口 | [`deep-dive`](skill/auto-wiki-cn/SKILL.md) | 先列缺口，确认范围后再搜索，确认来源后才写入 wiki |
 
-Eight modes:
+<details>
+<summary><strong>存储、校验、领域扩展与导出</strong></summary>
 
-| Mode | Trigger | What the Agent Does |
-|------|---------|-------------------|
-| **survey** | `/auto-wiki survey`, "I already have notes" | Scan an existing notes folder **structure-only** → reverse-infer the setup proposal → elicit anti-confusion rules → emit proposal and seed drafts, **creating nothing and writing none of your files** |
-| **init** | `/auto-wiki init`, "start from scratch" | Interview your actual workflow → propose → create domain + ontology contract → first ingest → verify with a real question |
-| **source** | `/auto-wiki source`, "collect material for this list" | Split index into atomic queries → fan-out across channels → integrate with provenance → land in `Inbox/raw/`, **never touching the wiki** |
-| **recall** | `/auto-wiki recall {domain}` | Load wiki context, answer all subsequent questions from accumulated knowledge |
-| **ingest** | Provide source material | Read source → compare old vs new → update/create pages → write data to SQLite |
-| **query** | Just ask | One-shot: search wiki → synthesize answer with citations → identify gaps |
-| **lint** | `/auto-wiki lint` | Scan all pages → fix broken links → detect contradictions → report health |
-| **deep-dive** | `/auto-wiki deep-dive`, "level up" | Auto-scan knowledge gaps → user confirms → search to fill → compile into wiki |
+- **文件**：[页面格式](skill/auto-wiki-cn/references/wiki-format.md)使用 Markdown、YAML 和 `[[双向链接]]`。每个领域有导航页、各类型的 `_index.md`、约定 `_ontology.md` 与变更日志 `log.md`。数值、状态历史、事件和关系见 [SQLite 存储说明](skill/auto-wiki-cn/references/storage-spec.md)。
+- **维护**：[`precheck.py`](skill/auto-wiki-cn/references/precheck.py) 检查页面格式，不能代替事实核查。[`regen_index.py`](skill/auto-wiki-cn/references/regen_index.py) 重建导航和分类索引，大库可用 [SQLite FTS5 全文检索](skill/auto-wiki-cn/references/scaling.md)。
+- **领域**：[阅读笔记](skill/auto-wiki-cn/seeds/reading-notes.md)和 [FIBO 养老金](skill/auto-wiki-cn/seeds/fibo-pensions.md)提供起步词表。可以[自定义种子](skill/auto-wiki-cn/seeds/README.md)或接入[外部校验器](skill/auto-wiki-cn/validators/fibo-mcp.md)，不用改通用技能。
+- **交换**：[`export_okf.py`](skill/auto-wiki-cn/references/export_okf.py) 导出 [OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog) 目录。导出结果不保留完整的历史和关系类型，不能替代备份。
+- **版本**：当前维护的是中文版技能。英文使用说明见下方，[旧版英文技能](archive/README.md)已归档，停在 v0.3.0。
 
-The agent also auto-routes from natural language — "what did we learn about X" triggers recall, handing it a file triggers ingest, saying "level up" triggers deep-dive.
+</details>
 
-> **source and deep-dive both search outward, in opposite directions**: deep-dive lets lint find gaps *inside* the wiki and ingests what it finds; source is driven by *an index you supply*, collects outward, and stops at the `Inbox/raw/` gate for your review. source output is ingest input.
+</details>
 
-## Quick Start
+## English
 
-After installing, run `/auto-wiki init` in an empty directory. The agent asks three rounds:
+**What did we know when we wrote the first brief?** Auto-Wiki teaches a file-capable agent to compare new sources with an existing research wiki. It keeps analysis in Markdown and observations, events and history in SQLite. You can use it without a vector database, Obsidian or TaskKit.
 
-1. What do you normally do with a new piece of material, and what do you produce? What three questions will you ask this knowledge base over and over?
-2. What's the first piece of material? What needs to stay continuously updated?
-3. Obsidian or not? Can the material go online, or leave this machine?
+In the [September brief](skill/auto-wiki-cn/examples/payrolls/brief-v1.md), August payroll gains exceeded July's by **53,000 jobs**. The [October revision](skill/auto-wiki-cn/examples/payrolls/brief-v2.md) raised both estimates, but July rose more. The gap narrowed to **15,000**. Update the analysis, keep the original brief and cite the release available on the date in question.
 
-It doesn't make you learn ontology jargon first — it infers your first domain, node types and relations from your actual workflow. After you confirm the proposal it creates the domain, compiles your first source, runs structural validation, and verifies with the question you supplied.
+**Install:** Follow the [shell commands above](#安装) with Python 3.10+ and the maintained [Chinese skill](skill/auto-wiki-cn/SKILL.md). For Codex, use `$HOME/.agents/skills`; for Claude Code, use `$HOME/.claude/skills`. Install the entire folder as `auto-wiki`. Launch the agent with the virtual environment active, in a separate workspace. The [English skill v0.3.0](archive/README.md) is archived, not the current release.
 
-Done means three things, not "the directory exists":
+**Try it:** Ask the agent to run `auto-wiki survey` for a read-only inventory, or `auto-wiki init` to propose a new wiki. After you approve, have it ingest a source. Start another chat and ask which document supports a claim. [Replay the payroll example](skill/auto-wiki-cn/examples/payrolls/README.md#english-walkthrough) with four public sources, or explore the [bookshelf example](skill/auto-wiki-cn/examples/bookshelf/).
 
-- `wiki/<domain>/` holds traceable knowledge;
-- `wiki/<domain>/_report.html` renders the graph;
-- your regression question gets answered with page and source citations.
+**With [TaskKit](https://github.com/abuttoncc/agent-taskkit):** keep the brief, handoff and delivery history in `projects/fed-review/`. Keep the evidence in `wiki/macro/`, where another task can use it. The agent works with both sets of files on request; neither tool runs a background sync.
 
-**Then, day to day:**
+| When you want to… | Ask the agent to… |
+| --- | --- |
+| Start a wiki | `survey` an existing folder without reading the contents by default, or `init` a domain after confirming the plan. |
+| Add material | `source` collects notes in `Inbox/raw/`. Use `ingest` to compare them with existing pages and record revisions or disputes. |
+| Look something up | `query` answers once with citations. `recall` consults the wiki first throughout the conversation. |
+| Review the evidence | `lint` checks structure and optionally reviews meaning. `deep-dive` proposes gaps, then requests approval before research and ingestion. |
 
-```
-You:   (hand it a research report) "file this under macro"
-Agent: [reads source → searches existing pages → compares → updates 3 pages, creates 1, flags 1 contradiction]
+## 设计与致谢 · Further reading
 
-You:   /auto-wiki recall macro
-Agent: Recall mode active. Wiki: 22 pages / 8 data points / 2 contested.
+[为什么要编译](docs/why-compilation.md) · [LLM Wiki](docs/llmwiki-pattern.md) · [人物研究](docs/person-as-ontology.md) · [设计依据与参考文献](docs/design-references.md) · [归档说明](archive/README.md)
 
-You:   "How should policy be designed to increase participation?"
-Agent: Based on [[enrollment-friction]], [[tax-incentive-effect]], and [[ira-usa]]...
-       ⚠️ Note: tax incentive effectiveness is contested (77.8% vs 25%)
-       Gap: no research on under-35 demographics yet — suggest ingesting more.
-```
-
-## Try the Example First
-
-Don't want to risk your own material? Run the bundled bookshelf example — a minimal closed loop that has already been ingested once:
-
-```bash
-cp -R ~/.claude/skills/auto-wiki/examples/bookshelf /tmp/my-bookshelf && cd /tmp/my-bookshelf
-python ~/.claude/skills/auto-wiki/references/store.py init wiki/books
-python ~/.claude/skills/auto-wiki/references/schema.py --report wiki/books
-```
-
-Open `/tmp/my-bookshelf/wiki/books/_report.html`. It's for tasting only — don't mix example knowledge into a real wiki.
-
-## Architecture
-
-```
-wiki/{domain}/
-├── data.db              ← Structured data (SQLite: data points, bitemporal facts, events, relations)
-├── meta.yaml            ← Domain metadata
-├── _ontology.md         ← Contract: node types, controlled relation vocabulary, six-tier time model, retirement protocol
-├── {domain}.md          ← Hub page (navigation + graph center)
-├── log.md               ← Operation log (append-only)
-├── institutions/ instruments/ indicators/   ← Entity pages
-├── mechanisms/          ← Concept/mechanism pages
-├── events/              ← Event pages
-├── analyses/            ← Analysis pages (research topics live here, not in their own wikis)
-└── sources/             ← Source summaries
-```
-
-**Two layers, clean separation:**
-
-- **Markdown pages** — narrative analysis, wikilinks, human-readable. Slug = filename = wikilink = data.db primary key. Compatible with [Obsidian](https://obsidian.md/).
-- **SQLite database** — numeric data, time series, relations, history. Numbers are never nodes; classification labels are edges, not pages.
-
-Wikis are organized **by domain, not by research topic**. A topic like "the Fed hiking cycle" demotes to one page under `{domain}/analyses/`, so entities and concepts are shared across topics.
-
-## How Ingest Works
-
-![Ingest Flow](docs/figure/02ingest-en.jpg)
-
-When the agent gets a new source, it compares against every relevant wiki page and decides:
-
-| Result | When | Action |
-|--------|------|--------|
-| **Reinforce** | New info matches existing conclusion | Add source citation, raise confidence |
-| **Update** | New info has newer date or better source | Rewrite page, old value enters the `facts` zipper, retirement history preserved |
-| **Conflict** | Sources disagree, can't determine which is right | Keep both, mark as `contested` |
-
-Before anything lands there's a **five-check precheck** (`precheck.py`): a schema hard gate plus four high-frequency defect classes (double YAML blocks, enum inline comments, relation key names, missing required fields) must be clean to commit. Same-type collision detection advises on merges without blocking.
-
-## How Recall Works
-
-Recall is a persistent mode for the conversation. Once entered, every question consults the wiki first:
-
-1. Agent loads the hub page + `data.db` summary on entry
-2. For each question: extract keywords → match pages in the hub → query data.db → read relevant pages
-3. Answer with citations (`[[page-slug]]`), flag contested info, report knowledge gaps
-4. Never fabricate — if the wiki doesn't have it, say so, log a query-miss, and suggest what to ingest
-
-Exit with `exit recall` or by switching to another mode.
-
-## Vertical Domain Adaptation
-
-![Architecture](docs/figure/03core_en.jpg)
-
-The skill core is a domain-agnostic compilation engine. Vertical domain expertise is injected through pluggable seeds and validators:
-
-- **Without a seed**: wiki grows freely, suitable for exploratory research
-- **With a seed** (`seeds/`): agent starts from industry standard terms, follows anti-confusion rules, normalized naming
-- **With a validator** (`validators/`): lint checks logical completeness — not typos, but "PensionFund is missing a Trustee relation"
-
-Ships with `reading-notes` (books, courses, papers, podcasts) and `fibo-pensions` (occupational pensions, FIBO-based). Seeds are community-contributable plugins — write a markdown file for your vertical domain declaring core terms and anti-confusion rules.
-
-## Visualization
-
-![Report Screenshot](docs/figure/report-screenshot.png)
-
-*Interactive report generated by `schema.py --report`: relation graph + data points + pages + contested markers*
-
-```bash
-python references/schema.py --report wiki/my-domain/
-# → generates wiki/my-domain/_report.html
-# → open in browser
-```
-
-Viewers are all optional. Output is plain markdown + SQLite; `_report.html` is the zero-dependency fallback. With Obsidian, **open the whole vault directory** — not an individual domain subfolder.
-
-## Export
-
-```bash
-python references/export_okf.py wiki/{domain}
-```
-
-Projects a domain into an [OKF v0.1](https://github.com/GoogleCloudPlatform/knowledge-catalog) bundle — a vendor-neutral minimal knowledge interchange format — for non-Obsidian consumers or git-based exchange. **This is a one-way projection**: OKF has no room for the bitemporal layer or typed edges, so both get flattened. Never use OKF as primary storage.
-
-## Tools
-
-| Tool | Purpose | Usage |
-|------|---------|-------|
-| `schema.py` | Validate page frontmatter | `python schema.py wiki/domain/` |
-| `schema.py --report` | Generate visual HTML report | `python schema.py --report wiki/domain/` |
-| `precheck.py page` | Pre-write hard gate (schema + 4 defect classes) | `python precheck.py page wiki/domain/page.md` |
-| `precheck.py dup` | Same-type collision detection | `python precheck.py dup "candidate" --wiki wiki/domain` |
-| `store.py init` | Initialize data.db | `python store.py init wiki/domain/` |
-| `store.py dump` | Print database summary | `python store.py dump wiki/domain/` |
-| `new_domain.py` | Scaffold a new domain | `python new_domain.py macro --seed reading-notes` |
-| `export_okf.py` | Export an OKF bundle | `python export_okf.py wiki/domain/` |
-
-## Requirements
-
-- Python 3.8+ (standard library `sqlite3` — no external DB needed)
-- `pyyaml` and `pydantic` for schema validation (`pip install -r requirements.txt`)
-- An AI agent that can read/write files (Claude Code, Codex, etc.)
-- Optional: WebSearch capability for autonomous research and `source` mode
-
-The passive path — you supply files, the agent compiles them — needs only Python 3 and file I/O. Every network call is an optional enhancement.
-
-## Design Rationale & References
-
-Every discipline in this project traces to published work — the rules were compiled from these
-lineages, not invented. Source idea → how it lands here → original reference (IEEE style,
-titles in their original language).
-
-| Source | How it lands here | Reference |
-|---|---|---|
-| Quine: to be is to be the value of a bound variable | A page is created only if you can name the query it answers | W. V. O. Quine, "On What There Is," *Rev. Metaphys.*, vol. 2, no. 5, pp. 21–38, 1948. |
-| Kripke: rigid designation | An entity must still denote the same thing under the same name next year | S. A. Kripke, *Naming and Necessity*. Cambridge, MA, USA: Harvard Univ. Press, 1980. (Lectures 1970.) |
-| Searle: institutional facts | Identity changes of institutional entities require an event to stamp them | J. R. Searle, *The Construction of Social Reality*. New York, NY, USA: Free Press, 1995. |
-| Guarino & Welty: meta-properties (OntoClean) | Institutions and roles must not be conflated; anti-rigid roles cannot subsume rigid types | N. Guarino and C. Welty, "Evaluating ontological decisions with OntoClean," *Commun. ACM*, vol. 45, no. 2, pp. 61–65, Feb. 2002. |
-| Sider: four-dimensional persistence (engineering analogue: bitemporal databases) | Retire, never delete: a superseded conclusion is a temporal part, sealed rather than destroyed | T. Sider, *Four-Dimensionalism: An Ontology of Persistence and Time*. Oxford, U.K.: Oxford Univ. Press, 2001. |
-| Popper: falsifiability + World 3 | Claims state what would refute them; analysis pages are derived views, safe to delete | K. R. Popper, *Logik der Forschung*. Wien, Österreich: Julius Springer, 1934. [German original]<br>K. R. Popper, *Objective Knowledge: An Evolutionary Approach*. Oxford, U.K.: Clarendon Press, 1972. |
-| Rissanen: minimum description length | A new page must add an independent dimension, otherwise it merges back | J. Rissanen, "Modeling by shortest data description," *Automatica*, vol. 14, no. 5, pp. 465–471, Sep. 1978. |
-
-**The Compilation Thesis** (proposed by this project, 2026; engineering analogue: knowledge
-compilation): the same question gets asked many times; rather than re-deriving the answer on
-every query, pay once at write time to structure it — past the Nth ask, that one-time cost has
-amortized. This is our own proposition with **no external source, and it does not pose as a
-classic**. The adjacent prior work in computer science is A. Darwiche and P. Marquis,
-"A knowledge compilation map," *J. Artif. Intell. Res.*, vol. 17, pp. 229–264, 2002 — they
-compile logical knowledge bases; this project compiles a research workflow.
-
-## Acknowledgements
-
-This project builds on ideas and inspiration from:
-
-- **[LLM Wiki](https://github.com/swyxio/ai-notes/blob/main/Resources/llmwiki.md)** — the pattern of LLM-maintained persistent wikis. The idea was [proposed by Tobi Lutke](https://x.com/tobi/status/1935967165527437666) and formalized into the implementation document by [swyx](https://github.com/swyxio). auto-wiki's compilation model grew out of this.
-
-- **[autoresearch](https://github.com/karpathy/autoresearch)** by Andrej Karpathy — showed that agents can run their own research loops. autoresearch optimizes training metrics; auto-wiki borrows the same "agent as researcher" idea for knowledge accumulation.
-
-- **[FIBO](https://spec.edmcouncil.org/fibo/)** by EDM Council — the most widely adopted semantic ontology for finance (627K+ inferred triples). auto-wiki's seed/validator system was built to plug into standards like FIBO for logical validation.
-
-- **[fibo-mcp](https://github.com/NeurofusionAI/fibo-mcp)** by NeurofusionAI — the MCP server that materializes FIBO into a queryable SPARQL endpoint. auto-wiki's validator example (`validators/fibo-mcp.md`) is built on top of this project.
-
-- **[Nuwa Skill](https://github.com/alchaincyf/nuwa-skill)** by 花叔 — a cognitive profiling methodology for extracting mental models, heuristics, and decision patterns from a person's writings and decisions. auto-wiki's cognitive ontology type (`ontology-types/cognitive.md`) was adapted from this approach.
-
-- **[Obsidian](https://obsidian.md/)** — wiki format (YAML frontmatter + `[[wikilinks]]`) is Obsidian-compatible by design. The agent compiles in the background; you browse with Obsidian.
-
-## Language Versions
-
-| Version | Directory | Status |
-|---------|-----------|--------|
-| Chinese | `skill/auto-wiki-cn/` | **v0.4.4+survey.2.scaling.2** — maintained. Eight modes (this edition adds `survey` structure-only recon of existing notes; 0.4.x added `init` and `source`), five-check precheck, L1/L2 tiered indexes, decoupled instance config, runnable example |
-| English | [`archive/auto-wiki-en-v0.3.0/`](archive/auto-wiki-en-v0.3.0/) | **v0.3.0 · archived 2026-08-12** — five modes, still runs, no longer updated |
-
-Copy one directory and it works standalone. The English edition was archived rather than
-deleted — every file is kept exactly as it was; see [`archive/README.md`](archive/README.md)
-for the reason and the full list of what it lacks.
-
-The Python tools under `references/` are language-neutral. If you read English but want the
-current feature set, take the Chinese edition — the code is identical, only the protocol
-prose is in Chinese. An English port of 0.4.x is welcome as a contribution; open an issue
-first so the work isn't duplicated.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+感谢 [autoresearch](https://github.com/karpathy/autoresearch)、[FIBO](https://spec.edmcouncil.org/fibo/)、[fibo-mcp](https://github.com/NeuroFusionAI/fibo-mcp)、[Nuwa Skill](https://github.com/alchaincyf/nuwa-skill) 和 [Obsidian](https://obsidian.md/) 给项目的启发。想了解另一种使用 Auto-Wiki 的工作区，参见 [Burrow](https://github.com/abuttoncc/Burrow)。
