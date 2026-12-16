@@ -68,7 +68,7 @@
 
 7. 刷新位置编码 + 报告（图谱校准布局）
    ├─ python references/position_encoding.py wiki/{domain}   → 重算 _positions.json
-   └─ python references/schema.py --report wiki/{domain}     → 重建 _report.html
+   └─ python references/schema.py --report wiki/{domain}     → 刷新图谱数据，复用模板
 ```
 
 ---
@@ -261,10 +261,10 @@ store.add_relation("7天逆回购", "价格型", "classified_as")
 
 ```bash
 python references/position_encoding.py wiki/{domain}   # y=本体层级, x=拉普拉斯谱坐标, pe=sin/cos 向量 → _positions.json
-python references/schema.py --report wiki/{domain}     # _report.html 自动启用校准布局
+python references/schema.py --report wiki/{domain}     # _report.html 可切换到校准布局
 ```
 
-`_positions.json` 是派生产物（如 `_report.html`），可随时重算，删了不影响本体；勿手改。
+`_positions.json`、`_report.html` 和 `_report/` 都是派生文件。只执行上面的命令并检查退出状态；常规编译不要读回这些文件，也不要手写图谱。查询依据仍以 Markdown 与 `data.db` 为准。
 
 ### Step 8 — 留 run 档（活动留痕，交互/无人值守皆建）
 

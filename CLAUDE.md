@@ -30,7 +30,7 @@ auto-wiki/
 │       ├── seeds/             #   领域种子（reading-notes / fibo-pensions）
 │       ├── validators/        #   逻辑校验器（FIBO SPARQL）
 │       ├── examples/          #   可运行示例（bookshelf 最小闭环）
-│       └── assets/            #   可选 Obsidian graph.json 模板
+│       └── assets/            #   离线图谱模板和可选的 Obsidian 配置
 ├── archive/                   # 退役区（退役不删除，墓碑索引在 archive/README.md）
 │   └── auto-wiki-en-v0.3.0/   #   英文版 Skill，2026-08-12 归档
 ├── docs/                      # 研究文档（tracked）
@@ -58,7 +58,7 @@ auto-wiki/
 - **引擎不改实例契约**：`meta.yaml` 的 `born_of` 记出生版本，升级只给 advisory 迁移提示
 - **领域解耦**：Skill core 领域无关，seeds/ 和 validators/ 可插拔
 - **Obsidian 兼容**：YAML frontmatter + `[[wikilinks]]`，可用 Obsidian 直接浏览
-- **可视化**：`schema.py --report` 生成自包含 HTML（vis-network 关系图 + 数据表）
+- **可视化**：`schema.py --report` 生成 `_report.html` 和同级 `_report/`。页面、样式与交互模板在 `assets/report/`。常规编译只运行命令，不让模型重写或读回生成文件。
 
 ## 与 AbleMind 的关系
 

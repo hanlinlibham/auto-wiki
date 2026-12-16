@@ -29,6 +29,10 @@ Auto-Wiki 是给 Codex、Claude Code 等助手用的技能。读到新材料时�
 
 [9 月简报](skill/auto-wiki-cn/examples/payrolls/brief-v1.md) · [更新后的 wiki 分析页](skill/auto-wiki-cn/examples/payrolls/analysis.md) · [10 月复盘](skill/auto-wiki-cn/examples/payrolls/brief-v2.md) · [用四份公开材料试一次](skill/auto-wiki-cn/examples/payrolls/README.md)
 
+![美国就业和货币政策的知识图谱：分析、指标和事件分别指向它们引用的来源](docs/figure/report-screenshot.png)
+
+图中的箭头指向引用的材料。点击一份报告，能看到谁引用了它；点击指标，可以按统计月份和发布日期核对修订。图谱可以离线打开，样式、交互和 [JSON 数据](skill/auto-wiki-cn/references/storage-spec.md#可视化报告) 分开保存。下次更新资料，只需运行生成命令，不用让助手重写网页。
+
 ## 与 TaskKit 配合
 
 我做长期研究时，会把**这次要交的稿子**和**以后还要查的依据**分开放。简报发出后遇到数据修订，原稿要保留，研究笔记却要更新。到年底写回顾时，我还想知道：哪几个判断经得起后来的检验，哪些只在当时成立？
@@ -134,7 +138,7 @@ python3 "$skill/references/schema.py" --report wiki/books
 printf '%s\n' "$PWD/wiki/books/_report.html"
 ```
 
-用浏览器打开最后输出的文件，或直接读[示例笔记](skill/auto-wiki-cn/examples/bookshelf/wiki/books/书架.md)。生成报告不需要模型，浏览器显示关系图时需要从 CDN 加载脚本。用 Obsidian 时打开整个 `bookshelf` 目录。
+用浏览器打开最后输出的文件，或直接读[示例笔记](skill/auto-wiki-cn/examples/bookshelf/wiki/books/书架.md)。生成和浏览图谱都不需要模型，也不需要联网。移动时请带上同级的 `_report/` 目录。用 Obsidian 时打开整个 `bookshelf` 目录。
 
 </details>
 
@@ -184,6 +188,8 @@ In the [September brief](skill/auto-wiki-cn/examples/payrolls/brief-v1.md), Augu
 **Install:** Follow the [shell commands above](#安装) with Python 3.10+ and the maintained [Chinese skill](skill/auto-wiki-cn/SKILL.md). For Codex, use `$HOME/.agents/skills`; for Claude Code, use `$HOME/.claude/skills`. Install the entire folder as `auto-wiki`. Launch the agent with the virtual environment active, in a separate workspace. The [English skill v0.3.0](archive/README.md) is archived, not the current release.
 
 **Try it:** Ask the agent to run `auto-wiki survey` for a read-only inventory, or `auto-wiki init` to propose a new wiki. After you approve, have it ingest a source. Start another chat and ask which document supports a claim. [Replay the payroll example](skill/auto-wiki-cn/examples/payrolls/README.md#english-walkthrough) with four public sources, or explore the [bookshelf example](skill/auto-wiki-cn/examples/bookshelf/).
+
+**Offline graph:** Keep `_report.html` and its adjacent `_report/` directory together. The generator reuses static CSS and JavaScript and updates only changed files. HTTP uses `data.json`; opening the report directly uses a local script wrapper of the same data.
 
 **With [TaskKit](https://github.com/abuttoncc/agent-taskkit):** keep the brief, handoff and delivery history in `projects/fed-review/`. Keep the evidence in `wiki/macro/`, where another task can use it. The agent works with both sets of files on request; neither tool runs a background sync.
 

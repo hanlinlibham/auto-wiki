@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Auto-Wiki · 知识图谱</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./_report/report.css">
+  <script defer src="./_report/graph.js"></script>
+  <script defer src="./_report/report.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true">
+        <path fill="#a8a0fc" d="M16 16 31 24 16 32 1 24Z"/>
+        <path fill="#8274f1" stroke="white" stroke-width="1.5" d="m16 8 15 8-15 8-15-8Z"/>
+        <path fill="#5846d7" stroke="white" stroke-width="1.5" d="m16 0 15 8-15 8L1 8Z"/>
+      </svg>Auto-Wiki
+    </div>
+    <nav aria-label="报告视图">
+      <button data-tab="map" aria-current="page"><i data-icon="network"></i>关系图谱</button>
+      <button data-tab="pages"><i data-icon="book"></i>页面索引</button>
+      <button data-tab="rows"><i data-icon="db"></i>观测数据</button>
+      <button data-tab="checks"><i data-icon="check"></i>检查报告<span id="issueCount" hidden></span></button>
+    </nav>
+    <div id="searchBox">
+      <label class="search"><i data-icon="search"></i>
+        <input id="search" type="search" placeholder="搜索节点…" aria-label="搜索全部节点" autocomplete="off"><kbd>/</kbd>
+      </label>
+      <div id="results" class="popup" hidden></div>
+    </div>
+    <a class="export" href="./_report/data.json" download="auto-wiki.json" title="导出图谱数据 JSON" aria-label="导出图谱数据 JSON"><i data-icon="download"></i><span>导出 JSON</span></a>
+  </header>
+
+  <div id="workspace">
+    <main>
+      <section id="map" aria-label="关系图谱">
+        <div class="mapHead">
+          <div class="identity"><h1 id="title">知识图谱</h1><div id="counts"></div></div>
+          <div class="controls">
+            <div class="select">
+              <button id="layout" class="surface" aria-expanded="false" aria-controls="layouts"><i data-icon="layout"></i><span>分层布局</span><i data-icon="down"></i></button>
+              <div id="layouts" class="popup" hidden></div>
+            </div>
+            <button class="surface square" id="expand" title="展开画布" aria-label="展开画布"><i data-icon="expand"></i></button>
+          </div>
+        </div>
+        <div id="canvas" tabindex="0" aria-label="滚轮缩放，拖动画布或节点，选择节点查看详情">
+          <div id="world">
+            <svg id="edges" aria-hidden="true"></svg>
+            <div id="nodes"></div>
+          </div>
+          <div id="empty" role="status">正在读取知识库… 若页面未加载，请确认同级 _report 目录完整。</div>
+          <noscript>请在浏览器中启用 JavaScript。</noscript>
+        </div>
+        <div class="mapFoot">
+          <div id="legend" aria-label="按类型显示或隐藏节点"></div>
+          <div class="zoom surface">
+            <button id="out" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button>
+            <button id="scale" title="恢复到 100%" aria-label="恢复到原始比例">100%</button>
+            <button id="in" title="放大" aria-label="放大"><i data-icon="plus"></i></button>
+            <button id="fit" title="适应画布，重置节点位置" aria-label="重置布局"><i data-icon="fit"></i></button>
+          </div>
+        </div>
+      </section>
+      <section id="listing" hidden></section>
+    </main>
+    <aside id="inspector" aria-label="节点详情" hidden>
+      <div class="asideHead"><i data-icon="panel"></i>节点详情<button class="square" id="close" title="收起详情" aria-label="关闭详情"><i data-icon="x"></i></button></div>
+      <div id="detail"></div>
+    </aside>
+  </div>
+</body>
+</html>

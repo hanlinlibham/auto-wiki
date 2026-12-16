@@ -17,7 +17,7 @@
 
 用法
     python position_encoding.py <wiki_dir>          # 写出 <wiki_dir>/_positions.json
-    之后运行 python schema.py --report <wiki_dir>   # 报告自动读取并启用"校准布局"
+    之后运行 python schema.py --report <wiki_dir>   # 报告自动读取坐标，可选择"校准布局"
 
 纯标准库实现（幂迭代求特征向量），不引入 numpy。
 """
@@ -208,7 +208,7 @@ def main() -> None:
     out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     n = len(result["positions"])
     print(f"OK  {out}  ({n} nodes, pe {result['meta']['pe_dims']}d)")
-    print("    再跑: python schema.py --report", wiki_dir, " → 报告将启用校准布局")
+    print("    再跑: python schema.py --report", wiki_dir, " → 报告可切换到校准布局")
 
 
 if __name__ == "__main__":

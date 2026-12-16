@@ -385,7 +385,7 @@ Skill 核心是领域无关的编译引擎。垂直领域的专业性通过两�
 
 ## 不做什么
 
-- **不深度依赖任何查看器**。产物是纯 markdown + SQLite；`_report.html`（`schema.py --report`）提供零依赖可视化。Obsidian / IDE / 文件管理器都是可选适配器（适配约定见 `storage-spec.md`「Obsidian 兼容」），引擎不要求任何查看器存在。
+- **不深度依赖任何查看器**。产物是纯 markdown + SQLite；`schema.py --report` 从固定模板生成离线图谱。常规编译只运行命令，返回入口路径；不让模型生成或读回 HTML、脚本、样式和整份 JSON。移动时保留 `_report.html` 与同级 `_report/`。Obsidian / IDE / 文件管理器都是可选适配器（适配约定见 `storage-spec.md`「Obsidian 兼容」），引擎不要求任何查看器存在。
 - **不做向量检索**。小规模靠类型子索引 + grep，大规模靠 SQLite FTS5 + BM25（`references/fts_index.py`，方案见 `references/scaling.md`）。向量检索留给平台级工具。
 - **不做多用户协作**。wiki 目录是本地文件，一个用户一个 wiki。
 - **不替代专业数据工具**。领域数据获取用对应的 MCP/工具，本 Skill 只接住它们的产出并编译进 wiki。

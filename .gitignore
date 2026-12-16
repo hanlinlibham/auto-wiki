@@ -3,6 +3,7 @@ __pycache__/
 *.pyo
 .wiki/
 _report.html
+_report/
 data.db
 .DS_Store
 draft/
